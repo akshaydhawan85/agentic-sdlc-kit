@@ -1,0 +1,44 @@
+{
+  "name": "agentic-sdlc-kit",
+  "owner": {
+    "name": "Akshay Dhawan"
+  },
+  "metadata": {
+    "description": "Roll coding agents out to an engineering team safely: guard hooks, engineering standards, role subagents and delivery skills.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "sdlc-guardrails",
+      "source": "./plugins/sdlc-guardrails",
+      "description": "PreToolUse guard hook that denies or asks before risky shell commands and secret-file reads. Never auto-approves.",
+      "version": "0.1.0",
+      "category": "security",
+      "keywords": ["guardrails", "hooks", "safety", "permissions"]
+    },
+    {
+      "name": "engineering-standards",
+      "source": "./plugins/engineering-standards",
+      "description": "Engineering standards with stable rule IDs (SEC, API, ERR, LOG, OBS, TST, DEP, LLM) plus a skill and command that review a diff against them.",
+      "version": "0.1.0",
+      "category": "code-quality",
+      "keywords": ["standards", "code-review", "security", "llm"]
+    },
+    {
+      "name": "role-agents",
+      "source": "./plugins/role-agents",
+      "description": "Seven role subagents (planner, reviewer, security auditor, test engineer, bug tracer, release checker, docs writer) with deliberate model tiers.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": ["agents", "subagents", "code-review", "model-tiering"]
+    },
+    {
+      "name": "delivery-skills",
+      "source": "./plugins/delivery-skills",
+      "description": "Reusable delivery skills: architecture decision records, PR descriptions, incident postmortems and test plans.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": ["adr", "pull-request", "postmortem", "test-plan"]
+    }
+  ]
+}
