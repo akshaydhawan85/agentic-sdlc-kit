@@ -1,0 +1,19 @@
+{
+  "name": "delivery-skills",
+  "version": "0.1.0",
+  "description": "Skills for ADRs, PR descriptions, incident postmortems and test plans.",
+  "author": {
+    "name": "Akshay Dhawan"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/akshaydhawan85/agentic-sdlc-kit",
+  "keywords": [
+    "adr",
+    "pull-request",
+    "postmortem",
+    "test-plan"
+  ],
+  "network": {
+    "hosts": []
+  }
+}
