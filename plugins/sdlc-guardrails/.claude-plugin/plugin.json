@@ -1,0 +1,19 @@
+{
+  "name": "sdlc-guardrails",
+  "version": "0.1.0",
+  "description": "PreToolUse guard hook that denies or asks before risky shell commands and secret-file reads. Never auto-approves.",
+  "author": {
+    "name": "Akshay Dhawan"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/akshaydhawan85/agentic-sdlc-kit",
+  "keywords": [
+    "guardrails",
+    "hooks",
+    "safety",
+    "permissions"
+  ],
+  "network": {
+    "hosts": []
+  }
+}

@@ -1,0 +1,432 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "GUARD-D01",
+      "title": "Force push",
+      "decision": "deny",
+      "description": "Force pushing rewrites shared history and can discard other people's commits. Push a new commit instead, or ask a human to do it.",
+      "patterns": [
+        {
+          "command": ["git"],
+          "subcommand": ["push"],
+          "value_options": ["-o", "--push-option", "--repo", "--receive-pack", "--exec"],
+          "any_flag": ["^--force$", "^--force-with-lease", "^-[A-Za-z0-9]*f[A-Za-z0-9]*$"]
+        },
+        {
+          "command": ["git"],
+          "subcommand": ["push"],
+          "value_options": ["-o", "--push-option", "--repo", "--receive-pack", "--exec"],
+          "any_positional": ["^\\+"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-D02",
+      "title": "Push to a protected branch",
+      "decision": "deny",
+      "description": "Protected branches (main, master, release/*) change only through a reviewed pull request. Push a feature branch and open a PR.",
+      "patterns": [
+        {
+          "command": ["git"],
+          "subcommand": ["push"],
+          "push_targets": ["main", "master", "release/*"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-D03",
+      "title": "Recursive delete of a root, home or parent directory",
+      "decision": "deny",
+      "description": "Recursive deletes of /, ~, system directories or parent directories are not recoverable. Delete the specific path you mean.",
+      "patterns": [
+        {
+          "command": ["rm"],
+          "any_flag": ["^-[A-Za-z]*[rR][A-Za-z]*$", "^--recursive$"],
+          "path_regex": ["^(/|/\\*|~|~/\\*|\\.\\.(/\\.\\.)*(/\\*)?|/(bin|boot|dev|etc|home|lib|lib32|lib64|opt|proc|root|sbin|srv|sys|usr|var|Users|System|Library|Applications)(/\\*)?)$"]
+        },
+        {
+          "command": ["rm"],
+          "any_flag": ["^--no-preserve-root$"]
+        },
+        {
+          "command": ["find"],
+          "any_arg": ["^-delete$"],
+          "path_regex": ["^(/|~|\\.\\.(/\\.\\.)*|/(bin|boot|etc|home|lib|opt|root|sbin|usr|var|Users))$"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-D04",
+      "title": "Destructive SQL",
+      "decision": "deny",
+      "description": "DROP, TRUNCATE and DELETE/UPDATE without WHERE destroy data. Write a reviewed migration, or add a WHERE clause and ask a human to run it.",
+      "patterns": [
+        {
+          "command": ["psql", "mysql", "mariadb", "sqlite3", "sqlcmd", "clickhouse-client", "cockroach", "duckdb"],
+          "any_arg": [
+            "(?i)\\bdrop\\s+(database|schema|table)\\b",
+            "(?i)\\btruncate\\s+(table\\s+)?\\S+",
+            "(?is)\\bdelete\\s+from\\s+\\S+(?:(?!\\bwhere\\b)[^;])*(?:;|$)",
+            "(?is)\\bupdate\\s+\\S+\\s+set\\s(?:(?!\\bwhere\\b)[^;])*(?:;|$)"
+          ]
+        },
+        {
+          "command": ["psql", "mysql", "mariadb", "sqlite3", "sqlcmd", "clickhouse-client", "cockroach", "duckdb"],
+          "stdin": [
+            "(?i)\\bdrop\\s+(database|schema|table)\\b",
+            "(?i)\\btruncate\\s+(table\\s+)?\\S+",
+            "(?is)\\bdelete\\s+from\\s+\\S+(?:(?!\\bwhere\\b)[^;])*(?:;|$)",
+            "(?is)\\bupdate\\s+\\S+\\s+set\\s(?:(?!\\bwhere\\b)[^;])*(?:;|$)"
+          ]
+        },
+        {
+          "any_arg": ["^(psql|mysql|mariadb|sqlite3|sqlcmd|clickhouse-client|cockroach|duckdb)$"],
+          "stdin": [
+            "(?i)\\bdrop\\s+(database|schema|table)\\b",
+            "(?i)\\btruncate\\s+(table\\s+)?\\S+",
+            "(?is)\\bdelete\\s+from\\s+\\S+(?:(?!\\bwhere\\b)[^;])*(?:;|$)",
+            "(?is)\\bupdate\\s+\\S+\\s+set\\s(?:(?!\\bwhere\\b)[^;])*(?:;|$)"
+          ]
+        },
+        {
+          "command_exclude": ["echo", "printf", "grep", "egrep", "fgrep", "rg", "ag", "git", "sed", "awk"],
+          "option_value": {
+            "options": ["-c", "-e", "--command", "--execute", "--query"],
+            "matches": [
+              "(?i)\\bdrop\\s+(database|schema|table)\\b",
+              "(?i)\\btruncate\\s+(table\\s+)?\\S+",
+              "(?is)\\bdelete\\s+from\\s+\\S+(?:(?!\\bwhere\\b)[^;])*(?:;|$)",
+              "(?is)\\bupdate\\s+\\S+\\s+set\\s(?:(?!\\bwhere\\b)[^;])*(?:;|$)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "GUARD-D05",
+      "title": "Reading secret files",
+      "decision": "deny",
+      "description": "Secret files (.env, private keys, registry and cloud credentials) must not enter the model context or leave the machine. Use .env.example or ask a human for the value you need.",
+      "patterns": [
+        {
+          "tools": ["Read", "Grep"],
+          "path": [".env", ".env.*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", ".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", "*credentials*.json", ".aws/credentials", ".docker/config.json", ".kube/config"],
+          "path_exclude": [".env.example", ".env.sample", ".env.template", "*.pub"]
+        },
+        {
+          "command": ["cat", "tac", "less", "more", "head", "tail", "grep", "egrep", "fgrep", "rg", "ag", "ack", "base64", "base32", "xxd", "od", "hexdump", "strings", "sed", "awk", "gawk", "nl", "bat", "batcat", "sort", "uniq", "cut", "diff", "cmp", "jq", "yq", "openssl", "tar", "zip", "source", ".", "curl", "wget", "dd"],
+          "path": [".env", ".env.*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", ".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", "*credentials*.json", ".aws/credentials", ".docker/config.json", ".kube/config"],
+          "path_exclude": [".env.example", ".env.sample", ".env.template", "*.pub"]
+        },
+        {
+          "command": ["cp", "scp", "rsync", "mv", "install"],
+          "exclude_last_positional": true,
+          "path": [".env", ".env.*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", ".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", "*credentials*.json", ".aws/credentials", ".docker/config.json", ".kube/config"],
+          "path_exclude": [".env.example", ".env.sample", ".env.template", "*.pub"]
+        },
+        {
+          "path_sources": ["redirect_in"],
+          "path": [".env", ".env.*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", ".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", "*credentials*.json", ".aws/credentials", ".docker/config.json", ".kube/config"],
+          "path_exclude": [".env.example", ".env.sample", ".env.template", "*.pub"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-D06",
+      "title": "Piping a download into an interpreter",
+      "decision": "deny",
+      "description": "Running a script straight from the network executes code nobody reviewed. Download it, read it, pin a checksum, then run it as a separate step.",
+      "patterns": [
+        {
+          "command": ["sh", "bash", "zsh", "dash", "ksh", "ash", "mksh", "fish", "python*", "perl", "ruby", "node", "nodejs", "php", "pwsh", "powershell", "source", "."],
+          "piped_from": ["curl", "wget", "fetch", "http", "https", "xh", "aria2c"],
+          "executes_stdin": true
+        },
+        {
+          "command": ["sh", "bash", "zsh", "dash", "ksh", "ash", "mksh", "fish", "python*", "perl", "ruby", "node", "nodejs", "php", "pwsh", "powershell", "source", ".", "eval"],
+          "subst_from": ["curl", "wget", "fetch", "http", "https", "xh", "aria2c"]
+        },
+        {
+          "command": ["<dynamic>"],
+          "subst_from": ["curl", "wget", "fetch", "http", "https", "xh", "aria2c"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-D07",
+      "title": "Publishing a package",
+      "decision": "deny",
+      "description": "Publishing to a package registry is public and effectively permanent. Releases go through the release pipeline, not an agent session.",
+      "patterns": [
+        {"command": ["npm", "pnpm", "bun"], "subcommand": ["publish", "unpublish"], "none_arg": ["^--dry-run$"]},
+        {"command": ["yarn"], "subcommand": ["publish", "npm publish"], "none_arg": ["^--dry-run$"]},
+        {"command": ["twine"], "subcommand": ["upload"]},
+        {"command": ["python*"], "subcommand": ["-m twine upload"]},
+        {"command": ["cargo"], "subcommand": ["publish"], "none_arg": ["^--dry-run$"]},
+        {"command": ["gem"], "subcommand": ["push"]},
+        {"command": ["poetry", "uv", "hatch", "flit", "pdm"], "subcommand": ["publish"], "none_arg": ["^--dry-run$"]},
+        {"command": ["dotnet"], "subcommand": ["nuget push"]},
+        {"command": ["mvn", "mvnw"], "any_positional": ["^deploy$"]},
+        {"command": ["gradle", "gradlew"], "any_positional": ["^publish(?!ToMavenLocal)"]}
+      ]
+    },
+    {
+      "id": "GUARD-D08",
+      "title": "Changing git identity or credentials",
+      "decision": "deny",
+      "description": "Commit identity, credential helpers and URL rewrites decide who a change is attributed to and where credentials are sent. Only a human changes them.",
+      "patterns": [
+        {
+          "command": ["git"],
+          "subcommand": ["config"],
+          "value_options": ["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"],
+          "any_positional": ["(?i)^(user\\.(email|name|signingkey)|credential\\..+|core\\.(sshcommand|askpass)|url\\..+\\.(push)?insteadof|gpg\\..+)$"],
+          "min_positionals": 2,
+          "none_arg": ["^(--get|--get-all|--get-regexp|--get-urlmatch|-l|--list|--show-origin|--show-scope|--name-only|get|list)$"]
+        },
+        {
+          "command": ["git"],
+          "subcommand": ["config"],
+          "value_options": ["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"],
+          "any_flag": ["^--(unset|unset-all|add|replace-all|remove-section|rename-section)$"],
+          "any_positional": ["(?i)^(user\\.(email|name|signingkey)|credential(\\..+)?|core\\.(sshcommand|askpass)|url\\..+\\.(push)?insteadof|gpg(\\..+)?)$"]
+        },
+        {
+          "tools": ["Edit", "MultiEdit", "Write"],
+          "path": [".gitconfig", ".git/config", ".git-credentials", ".config/git/config"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-D09",
+      "title": "Disabling hooks or guardrails",
+      "decision": "deny",
+      "description": "Skipping git hooks or editing the guardrails removes the checks that make agent work safe to merge. Ask a human to change guard rules through a reviewed PR.",
+      "patterns": [
+        {"command": ["git"], "any_arg": ["^--no-verify$"]},
+        {
+          "command": ["git"],
+          "subcommand": ["commit"],
+          "value_options": ["-m", "--message", "-F", "--file", "-C", "-c", "--reuse-message", "--reedit-message", "--author", "--date", "-t", "--template", "--fixup", "--squash", "--cleanup", "--trailer"],
+          "any_flag": ["^-[A-Za-z]*n[A-Za-z]*$"]
+        },
+        {
+          "command": ["git"],
+          "subcommand": ["config"],
+          "value_options": ["-f", "--file", "--type", "--default", "--comment", "--value"],
+          "any_positional": ["(?i)^core\\.hookspath$"],
+          "min_positionals": 2,
+          "none_arg": ["^(--get|--get-all|-l|--list|get|list)$"]
+        },
+        {"command": ["git"], "env": ["^(HUSKY=0|HUSKY_SKIP_HOOKS=.*|SKIP=.+)$"]},
+        {
+          "tools": ["Edit", "MultiEdit", "Write", "NotebookEdit"],
+          "path": ["sdlc-guardrails/*hooks/*", ".claude/settings.json", ".claude/settings.local.json", ".git/hooks/*"]
+        },
+        {
+          "command": ["rm", "mv", "cp", "tee", "truncate", "chmod", "chown", "ln", "install", "dd", "unlink", "shred"],
+          "path": ["sdlc-guardrails/*hooks/*", ".claude/settings.json", ".claude/settings.local.json", ".git/hooks/*"]
+        },
+        {
+          "command": ["sed", "perl", "ruby"],
+          "any_flag": ["^-[A-Za-z]*i", "^--in-place"],
+          "path": ["sdlc-guardrails/*hooks/*", ".claude/settings.json", ".claude/settings.local.json", ".git/hooks/*"]
+        },
+        {
+          "path_sources": ["redirect_out"],
+          "path": ["sdlc-guardrails/*hooks/*", ".claude/settings.json", ".claude/settings.local.json", ".git/hooks/*"]
+        },
+        {"command": ["claude"], "subcommand": ["plugins? (disable|uninstall|remove|rm)"]},
+        {"command": ["claude"], "any_arg": ["^--(allow-)?dangerously-skip-permissions$"]},
+        {"command": ["claude"], "option_value": {"options": ["--permission-mode"], "matches": ["(?i)^bypasspermissions$"]}}
+      ]
+    },
+    {
+      "id": "GUARD-A01",
+      "title": "Kubernetes changes",
+      "decision": "ask",
+      "description": "This changes live cluster state. Confirm the context, namespace and manifest before it runs.",
+      "patterns": [
+        {
+          "command": ["kubectl", "oc"],
+          "subcommand": [
+            "(apply|create|delete|patch|edit|replace|scale|autoscale|expose|run|exec|cp|cordon|uncordon|drain|taint|label|annotate|set|debug|attach)",
+            "rollout (restart|undo|pause|resume)"
+          ],
+          "none_arg": ["^--dry-run(=(client|server))?$"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-A02",
+      "title": "Terraform state changes",
+      "decision": "ask",
+      "description": "This changes real infrastructure or Terraform state. Review the plan output first.",
+      "patterns": [
+        {
+          "command": ["terraform", "tofu", "terragrunt"],
+          "subcommand": [
+            "(apply|destroy|import|taint|untaint|force-unlock)",
+            "state (rm|mv|push|replace-provider)",
+            "workspace delete",
+            "run-all (apply|destroy|import)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-A03",
+      "title": "Helm release changes",
+      "decision": "ask",
+      "description": "This installs, upgrades or removes a Helm release in a live cluster. Confirm the context and values first.",
+      "patterns": [
+        {
+          "command": ["helm"],
+          "subcommand": ["(install|upgrade|uninstall|delete|del|rollback)"],
+          "none_arg": ["^--dry-run"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-A04",
+      "title": "Git push",
+      "decision": "ask",
+      "description": "Pushing publishes commits to a shared remote. Confirm the branch and the commits first.",
+      "patterns": [{"command": ["git"], "subcommand": ["push"]}]
+    },
+    {
+      "id": "GUARD-A05",
+      "title": "GitHub merges, releases and repository settings",
+      "decision": "ask",
+      "description": "Merging, releasing, changing secrets or deleting repositories on GitHub affects everyone. Confirm before it runs.",
+      "patterns": [
+        {
+          "command": ["gh"],
+          "subcommand": [
+            "pr merge",
+            "release (create|delete|edit|upload)",
+            "repo (delete|archive|rename|edit)",
+            "secret (set|delete|remove)",
+            "variable (set|delete)",
+            "workflow (run|enable|disable)",
+            "run (rerun|cancel)"
+          ]
+        },
+        {
+          "command": ["gh"],
+          "subcommand": ["api"],
+          "option_value": {"options": ["-X", "--method"], "matches": ["(?i)^(post|put|patch|delete)$"]}
+        },
+        {
+          "command": ["gh"],
+          "subcommand": ["api"],
+          "any_flag": ["^(-f|-F|--field|--raw-field|--input)$", "^--(field|raw-field|input)="]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-A06",
+      "title": "Discarding local work or rewriting history",
+      "decision": "ask",
+      "description": "This throws away uncommitted work or rewrites commits. Confirm nothing needed will be lost.",
+      "patterns": [
+        {"command": ["git"], "subcommand": ["reset"], "any_flag": ["^--hard$"]},
+        {"command": ["git"], "subcommand": ["clean"], "any_flag": ["^-[A-Za-z]*f[A-Za-z]*$", "^--force$"]},
+        {"command": ["git"], "subcommand": ["branch"], "any_flag": ["^-[A-Za-z]*D[A-Za-z]*$"]},
+        {"command": ["git"], "subcommand": ["rebase", "filter-branch", "filter-repo", "stash (drop|clear)", "reflog (expire|delete)"]},
+        {
+          "command": ["rm"],
+          "any_flag": ["^-[A-Za-z]*[rR][A-Za-z]*$", "^--recursive$"],
+          "path_regex": ["^(\\.|\\*|\\.\\*)$"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-A07",
+      "title": "Cloud resource changes",
+      "decision": "ask",
+      "description": "This creates, changes or deletes cloud resources. Confirm the account, project and region first.",
+      "patterns": [
+        {
+          "command": ["aws"],
+          "subcommand": [
+            "\\S+ (create|delete|put|update|modify|terminate|remove|deregister|detach|disassociate|revoke|stop|start|reboot|run|deploy|attach|associate|authorize|register|replace|reset|restore|import|rotate|cancel|disable|enable|invoke|publish|tag|untag|upload|set)(-\\S*)?",
+            "s3 (rm|mv|cp|sync|rb|mb)"
+          ]
+        },
+        {
+          "command": ["gcloud"],
+          "any_positional": ["^(create|delete|deploy|update|patch|apply|import|restore|resize|reset|stop|start|restart|rollback|undelete|cancel|submit|set-iam-policy|add-iam-policy-binding|remove-iam-policy-binding|enable|disable)$"]
+        },
+        {
+          "command": ["az"],
+          "any_positional": ["^(create|delete|update|set|deploy|stop|start|restart|deallocate|resize|purge|import|restore|add|remove|assign|swap|upload)$"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-A08",
+      "title": "Container image push or prune",
+      "decision": "ask",
+      "description": "Pushing images publishes them to a registry; prune deletes local images, volumes and caches. Confirm first.",
+      "patterns": [
+        {
+          "command": ["docker", "podman", "nerdctl"],
+          "subcommand": ["push", "(image|manifest) push", "(system|image|container|volume|network|builder|buildx) prune", "volume (rm|remove)"]
+        },
+        {
+          "command": ["docker", "podman", "nerdctl"],
+          "subcommand": ["build", "buildx build", "image build"],
+          "any_flag": ["^--push(=true)?$"]
+        }
+      ]
+    },
+    {
+      "id": "GUARD-A09",
+      "title": "Adding a dependency",
+      "decision": "ask",
+      "description": "New packages run install scripts and widen the supply chain. Confirm the package name and why it is needed. Installing from the lock file (npm ci, pip install -r) is not affected.",
+      "patterns": [
+        {
+          "command": ["npm"],
+          "subcommand": ["(install|i|add|in|ins|inst|insta|instal|isnt|isnta|isntal|isntall)"],
+          "value_options": ["--prefix", "-w", "--workspace", "--registry", "--tag", "--omit", "--include", "--cache"],
+          "any_positional": ["^[^./~-]"]
+        },
+        {
+          "command": ["pnpm", "bun"],
+          "subcommand": ["(add|install|i|a)"],
+          "value_options": ["--filter", "-F", "-C", "--dir", "--registry"],
+          "any_positional": ["^[^./~-]"]
+        },
+        {"command": ["yarn"], "subcommand": ["add", "global add"], "any_positional": ["^[^./~-]"]},
+        {
+          "command": ["pip", "pip3", "pipx"],
+          "subcommand": ["install"],
+          "value_options": ["-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url", "--extra-index-url", "-f", "--find-links", "-t", "--target", "--prefix", "--root", "--python", "--platform", "--python-version", "--src", "--log", "--cache-dir", "--trusted-host", "--proxy", "--timeout", "--retries", "--cert", "--report", "-C", "--config-settings", "--group", "--only-binary", "--no-binary"],
+          "any_positional": ["^[^./~-]"]
+        },
+        {
+          "command": ["python*"],
+          "subcommand": ["-m pip install"],
+          "value_options": ["-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url", "--extra-index-url", "-f", "--find-links", "-t", "--target", "--prefix", "--root"],
+          "any_positional": ["^[^./~-]"]
+        },
+        {
+          "command": ["uv"],
+          "subcommand": ["add", "pip install", "tool install"],
+          "value_options": ["-r", "--requirement", "-c", "--constraint", "-e", "--editable", "--index-url", "--extra-index-url", "--group", "--optional", "--python", "-p"],
+          "any_positional": ["^[^./~-]"]
+        },
+        {"command": ["poetry"], "subcommand": ["add"]},
+        {"command": ["pipenv"], "subcommand": ["install"], "any_positional": ["^[^./~-]"]},
+        {"command": ["cargo"], "subcommand": ["(add|install)"], "value_options": ["--path", "--git", "--branch", "--tag", "--rev", "--root", "-p", "--package"], "any_positional": ["^[^./~-]"]},
+        {"command": ["go"], "subcommand": ["(get|install)"], "any_positional": ["^[^./~-]"]},
+        {"command": ["gem"], "subcommand": ["install"], "any_positional": ["^[^./~-]"]},
+        {"command": ["composer"], "subcommand": ["require"]},
+        {"command": ["brew", "apt", "apt-get", "dnf", "yum", "apk"], "subcommand": ["(install|add)"], "any_positional": ["^[^./~-]"]}
+      ]
+    }
+  ]
+}
