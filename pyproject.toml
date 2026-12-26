@@ -1,0 +1,26 @@
+[project]
+name = "agentic-sdlc-kit"
+version = "0.1.0"
+description = "Claude Code plugin marketplace for rolling coding agents out to an engineering team safely."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["exports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["guard", "kitlib", "validate", "export", "conftest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tools", "plugins/sdlc-guardrails/hooks"]
