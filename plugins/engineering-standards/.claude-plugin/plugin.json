@@ -1,0 +1,19 @@
+{
+  "name": "engineering-standards",
+  "version": "0.1.0",
+  "description": "Engineering standards with stable rule IDs plus a standards-review skill and /review command.",
+  "author": {
+    "name": "Akshay Dhawan"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/akshaydhawan85/agentic-sdlc-kit",
+  "keywords": [
+    "standards",
+    "code-review",
+    "security",
+    "llm"
+  ],
+  "network": {
+    "hosts": []
+  }
+}
